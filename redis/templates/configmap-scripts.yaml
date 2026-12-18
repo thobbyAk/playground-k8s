@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-scripts
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  start.sh: |
+    #!/bin/sh
+    set -eu
+    REL="{{ .Release.Name }}"
+    ME="$(hostname).$REL-headless"
+    ME_IP="$(hostname -i | awk '{print $1}')"
+
+    PRIMARY=""
+    for attempt in $(seq 1 30); do
+      for s in $(seq 0 {{ sub .Values.sentinel.replicas 1 }}); do
+        ANSWER=$(redis-cli -h "$REL-sentinel-$s.$REL-sentinel-headless" -p 26379 \
+          SENTINEL get-master-addr-by-name mymaster 2>/dev/null | head -1 || true)
+        if [ -n "$ANSWER" ]; then
+          PRIMARY="$ANSWER"
+          break 2
+        fi
+      done
+      sleep 2
+    done
+
+    # Fallback for the first start, when no Sentinel has answered.
+    if [ -z "$PRIMARY" ]; then
+      PRIMARY="$REL-0.$REL-headless"
+    fi
+
+    ARGS="--requirepass $REDIS_PASSWORD --masterauth $REDIS_PASSWORD --appendonly yes"
+    if [ "$PRIMARY" != "$ME" ] && [ "$PRIMARY" != "$ME_IP" ]; then
+      ARGS="$ARGS --replicaof $PRIMARY 6379"
+    fi
+    exec redis-server $ARGS
+  sentinel.sh: |
+    #!/bin/sh
+    set -eu
+    # Sentinel rewrites its config during a failover, so it needs a writable copy.
+    cp /scripts/sentinel.conf /data/sentinel.conf
+  
+    echo "sentinel auth-pass mymaster $REDIS_PASSWORD" >> /data/sentinel.conf
+    exec redis-sentinel /data/sentinel.conf
+  sentinel.conf: |
+    port 26379
+    dir /data
+    sentinel resolve-hostnames yes
+    sentinel announce-hostnames yes
+    sentinel monitor mymaster {{ .Release.Name }}-0.{{ .Release.Name }}-headless 6379 {{ .Values.sentinel.quorum }}
+    sentinel down-after-milliseconds mymaster {{ .Values.sentinel.downAfterMs }}
+    sentinel failover-timeout mymaster {{ .Values.sentinel.failoverTimeoutMs }}
+    sentinel parallel-syncs mymaster 1

@@ -1,0 +1,14 @@
+image:
+  repository: redis
+  tag: 7.4-alpine  
+
+replicas: 3    
+
+existingSecret: redis-auth  
+persistence:
+  size: 1Gi           
+sentinel:
+  replicas: 3          
+  quorum: 2           
+  downAfterMs: 5000  
+  failoverTimeoutMs: 10000
