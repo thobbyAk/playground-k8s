@@ -5,3 +5,5 @@ storageSize: 1Gi
 database: crm
 owner: app
 existingSecret: pg-app-auth
+synchronous: true
+syncReplicas: 1

@@ -5,6 +5,12 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   instances: {{ .Values.instances }}
+  {{- if .Values.synchronous }}
+  postgresql:
+    synchronous:
+      method: any
+      number: {{ .Values.syncReplicas }}
+  {{- end }}
   imageName: {{ .Values.imageName }}
   storage:
     size: {{ .Values.storageSize }}
