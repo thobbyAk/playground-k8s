@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: redis-client
+  namespace: redis
+spec:
+  containers:
+    - name: client
+      image: redis:7.4-alpine
+      command: ["sleep", "3600"]
+      env:
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: redis-auth
+              key: password

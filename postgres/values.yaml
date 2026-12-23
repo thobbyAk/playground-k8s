@@ -1,0 +1,7 @@
+name: pg
+instances: 3
+imageName: ghcr.io/cloudnative-pg/postgresql:15
+storageSize: 1Gi
+database: crm
+owner: app
+existingSecret: pg-app-auth
